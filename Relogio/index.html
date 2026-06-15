@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Chronos | Painel Mundial de Horários Premium</title>
+    <style>
+        /* 
+           ==========================================================================
+           GLOBAL STYLES & VARIABLES
+           ========================================================================== 
+        */
+        :root {
+            --primary-bg: #05070a;
+            --card-bg: rgba(255, 255, 255, 0.03);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --card-glow: rgba(0, 242, 255, 0.15);
+            --accent-color: #00f2ff;
+            --text-main: #ffffff;
+            --text-dim: rgba(255, 255, 255, 0.6);
+            --glass-blur: 12px;
+            --transition-smooth: all 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+            --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            background-color: var(--primary-bg);
+            color: var(--text-main);
+            font-family: var(--font-family);
+            overflow-x: hidden;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 
+           ==========================================================================
+           ANIMATED BACKGROUND (Nebula, Particles, Waves)
+           ========================================================================== 
+        */
+        .bg-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 50%, #0a111a 0%, #05070a 100%);
+        }
+
+        .nebula {
+            position: absolute;
+            width: 150%;
+            height: 150%;
+            top: -25%;
+            left: -25%;
+            background: 
+                radial-gradient(circle at 20% 30%, rgba(0, 242, 255, 0.05) 0%, transparent 40%),
+                radial-gradient(circle at 80% 70%, rgba(123, 0, 255, 0.05) 0%, transparent 40%);
+            filter: blur(80px);
+            animation: nebulaRotate 60s linear infinite;
+        }
+
+        @keyframes nebulaRotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        canvas#bg-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 
+           ==========================================================================
+           LOADING SCREEN
+           ========================================================================== 
+        */
+        #loader {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--primary-bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            transition: opacity 0.8s ease, visibility 0.8s;
+        }
+
+        .loader-ring {
+            width: 60px;
+            height: 60px;
+            border: 2px solid transparent;
+            border-top-color: var(--accent-color);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* 
+           ==========================================================================
+           MAIN CONTENT LAYOUT
+           ========================================================================== 
+        */
+        main {
+            width: 100%;
+            max-width: 1400px;
+            padding: 4rem 2rem;
+            z-index: 1;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 1s ease 0.2s, transform 1s ease 0.2s;
+        }
+
+        body.loaded main {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 4rem;
+        }
+
+        header h1 {
+            font-size: clamp(2.5rem, 5vw, 4rem);
+            font-weight: 800;
+            letter-spacing: -2px;
+            background: linear-gradient(to bottom, #fff 30%, rgba(255,255,255,0.5));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 1rem;
+        }
+
+        header p {
+            color: var(--text-dim);
+            font-size: 1.1rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .clock-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            width: 100%;
+        }
+
+        /* 
+           ==========================================================================
+           PREMIUM CLOCK CARD
+           ========================================================================== 
+        */
+        .clock-card {
+            position: relative;
+            background: var(--card-bg);
+            backdrop-filter: blur(var(--glass-blur));
+            -webkit-backdrop-filter: blur(var(--glass-blur));
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            padding: 2.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: var(--transition-smooth);
+            transform-style: preserve-3d;
+            perspective: 1000px;
+            overflow: hidden;
+            cursor: default;
+        }
+
+        .clock-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(255,255,255,0.08) 0%, transparent 60%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        }
+
+        .clock-card:hover::before {
+            opacity: 1;
+        }
+
+        .clock-card:hover {
+            border-color: rgba(255, 255, 255, 0.2);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4), 0 0 20px var(--card-glow);
+        }
+
+        /* Destaque para relógio local */
+        .clock-card.is-local {
+            border-color: var(--accent-color);
+            background: rgba(0, 242, 255, 0.02);
+        }
+        
+        .clock-card.is-local::after {
+            content: 'LOCAL';
+            position: absolute;
+            top: 1rem;
+            right: 1.5rem;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--accent-color);
+            letter-spacing: 1px;
+            border: 1px solid var(--accent-color);
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            transform: translateZ(20px);
+        }
+
+        .flag-icon {
+            font-size: 2rem;
+            filter: drop-shadow(0 4px 8px rgba(0,0,0,0.3));
+        }
+
+        .location-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .city-name {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .country-name {
+            font-size: 0.85rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .time-display {
+            margin: 1.5rem 0;
+            transform: translateZ(40px);
+        }
+
+        .time-main {
+            font-size: 3.5rem;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            display: flex;
+            align-items: baseline;
+            gap: 0.5rem;
+            line-height: 1;
+        }
+
+        .seconds {
+            font-size: 1.5rem;
+            color: var(--accent-color);
+            font-weight: 400;
+            animation: pulseGlow 2s infinite;
+        }
+
+        .ampm {
+            font-size: 1rem;
+            color: var(--text-dim);
+            margin-left: 0.5rem;
+            font-weight: 500;
+        }
+
+        .date-display {
+            font-size: 0.95rem;
+            color: var(--text-dim);
+            margin-bottom: 0.5rem;
+            transform: translateZ(20px);
+        }
+
+        .timezone-offset {
+            font-size: 0.75rem;
+            color: rgba(255, 255, 255, 0.3);
+            font-family: monospace;
+            transform: translateZ(10px);
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 1; text-shadow: 0 0 5px var(--accent-color); }
+            50% { opacity: 0.6; text-shadow: none; }
+        }
+
+        /* 
+           ==========================================================================
+           RESPONSIVENESS
+           ========================================================================== 
+        */
+        @media (max-width: 768px) {
+            main { padding: 2rem 1rem; }
+            header h1 { font-size: 2.5rem; }
+            .clock-grid { grid-template-columns: 1fr; }
+            .clock-card { padding: 2rem; }
+        }
+
+        @media (min-width: 2000px) {
+            main { max-width: 1800px; }
+            .clock-grid { grid-template-columns: repeat(4, 1fr); }
+        }
+
+        /* Cascade entry animation */
+        .clock-card {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+
+        body.loaded .clock-card {
+            animation: cardFadeIn 0.8s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+        }
+
+        @keyframes cardFadeIn {
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Animated Background Layers -->
+    <div class="bg-container">
+        <div class="nebula"></div>
+        <canvas id="bg-canvas"></canvas>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loader">
+        <div class="loader-ring"></div>
+        <p style="margin-top: 1rem; color: var(--accent-color); letter-spacing: 2px; font-size: 0.8rem;">INITIALIZING GLOBAL CHRONOS</p>
+    </div>
+
+    <main>
+        <header>
+            <p>Real-Time Global Monitoring</p>
+            <h1>Global Chronos</h1>
+        </header>
+
+        <div class="clock-grid" id="clock-grid">
+            <!-- Cards will be generated by JS -->
+        </div>
+    </main>
+
+    <script>
+        /**
+         * CONFIGURATION: World Cities Data
+         */
+        const cities = [
+            { id: 'local', city: 'Seu Local', country: '-', timezone: 'auto', flag: '📍' },
+            { id: 'sp', city: 'São Paulo', country: 'Brasil', timezone: 'America/Sao_Paulo', flag: '🇧🇷' },
+            { id: 'ny', city: 'New York', country: 'USA', timezone: 'America/New_York', flag: '🇺🇸' },
+            { id: 'ldn', city: 'London', country: 'United Kingdom', timezone: 'Europe/London', flag: '🇬🇧' },
+            { id: 'par', city: 'Paris', country: 'France', timezone: 'Europe/Paris', flag: '🇫🇷' },
+            { id: 'ber', city: 'Berlin', country: 'Germany', timezone: 'Europe/Berlin', flag: '🇩🇪' },
+            { id: 'tky', city: 'Tokyo', country: 'Japan', timezone: 'Asia/Tokyo', flag: '🇯🇵' },
+            { id: 'pek', city: 'Beijing', country: 'China', timezone: 'Asia/Shanghai', flag: '🇨🇳' },
+            { id: 'del', city: 'New Delhi', country: 'India', timezone: 'Asia/Kolkata', flag: '🇮🇳' },
+            { id: 'syd', city: 'Sydney', country: 'Australia', timezone: 'Australia/Sydney', flag: '🇦🇺' },
+            { id: 'dxb', city: 'Dubai', country: 'UAE', timezone: 'Asia/Dubai', flag: '🇦🇪' }
+        ];
+
+        /**
+         * BACKGROUND ENGINE: Particles & Parallax
+         */
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function initBackground() {
+            resize();
+            createParticles();
+            animate();
+        }
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        class Particle {
+            constructor() {
+                this.reset();
+            }
+            reset() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 1.5 + 0.5;
+                this.speedX = (Math.random() - 0.5) * 0.3;
+                this.speedY = (Math.random() - 0.5) * 0.3;
+                this.alpha = Math.random() * 0.5 + 0.2;
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                if (this.x < 0 || this.x > canvas.width) this.speedX *= -1;
+                if (this.y < 0 || this.y > canvas.height) this.speedY *= -1;
+            }
+            draw() {
+                ctx.fillStyle = `rgba(0, 242, 255, ${this.alpha})`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function createParticles() {
+            const count = Math.floor((canvas.width * canvas.height) / 15000);
+            particles = Array.from({ length: count }, () => new Particle());
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('resize', () => {
+            resize();
+            createParticles();
+        });
+
+        /**
+         * CLOCK ENGINE: Intl.DateTimeFormat
+         */
+        function updateClocks() {
+            cities.forEach(city => {
+                const card = document.getElementById(`card-${city.id}`);
+                if (!card) return;
+
+                const options = {
+                    timeZone: city.timezone === 'auto' ? undefined : city.timezone,
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hour12: true
+                };
+
+                const dateOptions = {
+                    timeZone: city.timezone === 'auto' ? undefined : city.timezone,
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric'
+                };
+
+                const now = new Date();
+                const timeStr = new Intl.DateTimeFormat('en-US', options).format(now);
+                const dateStr = new Intl.DateTimeFormat('pt-BR', dateOptions).format(now);
+                
+                // Extract parts for custom styling
+                const parts = timeStr.split(' ');
+                const timeParts = parts[0].split(':');
+                const ampm = parts[1];
+
+                card.querySelector('.hour-min').textContent = `${timeParts[0]}:${timeParts[1]}`;
+                card.querySelector('.seconds').textContent = `:${timeParts[2]}`;
+                card.querySelector('.ampm').textContent = ampm;
+                card.querySelector('.date-display').textContent = dateStr;
+
+                // Update Timezone Offset
+                const tzOptions = { timeZone: city.timezone === 'auto' ? undefined : city.timezone, timeZoneName: 'short' };
+                const tzStr = new Intl.DateTimeFormat('en-US', tzOptions).formatToParts(now).find(p => p.type === 'timeZoneName').value;
+                card.querySelector('.timezone-offset').textContent = tzStr;
+            });
+        }
+
+        /**
+         * UI BUILDER: Create Cards
+         */
+        function createClockCards() {
+            const grid = document.getElementById('clock-grid');
+            cities.forEach((city, index) => {
+                const card = document.createElement('div');
+                card.className = `clock-card ${city.id === 'local' ? 'is-local' : ''}`;
+                card.id = `card-${city.id}`;
+                card.style.animationDelay = `${index * 0.1}s`;
+
+                card.innerHTML = `
+                    <div class="card-header">
+                        <span class="flag-icon">${city.flag}</span>
+                        <div class="location-info">
+                            <span class="city-name">${city.city}</span>
+                            <span class="country-name">${city.country}</span>
+                        </div>
+                    </div>
+                    <div class="time-display">
+                        <div class="time-main">
+                            <span class="hour-min">00:00</span><span class="seconds">:00</span>
+                            <span class="ampm">AM</span>
+                        </div>
+                    </div>
+                    <div class="card-footer">
+                        <div class="date-display">...</div>
+                        <div class="timezone-offset">UTC</div>
+                    </div>
+                `;
+
+                // Tilt & Glow Interaction
+                card.addEventListener('mousemove', e => {
+                    const rect = card.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    
+                    const centerX = rect.width / 2;
+                    const centerY = rect.height / 2;
+                    
+                    const rotateX = (y - centerY) / 10;
+                    const rotateY = (centerX - x) / 10;
+
+                    card.style.setProperty('--mouse-x', `${(x / rect.width) * 100}%`);
+                    card.style.setProperty('--mouse-y', `${(y / rect.height) * 100}%`);
+                    card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`;
+                });
+
+                card.addEventListener('mouseleave', () => {
+                    card.style.transform = `perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`;
+                });
+
+                grid.appendChild(card);
+            });
+        }
+
+        /**
+         * INITIALIZATION
+         */
+        window.addEventListener('DOMContentLoaded', () => {
+            createClockCards();
+            initBackground();
+            
+            // Start Clock
+            updateClocks();
+            setInterval(updateClocks, 1000);
+
+            // Fake loading delay for "premium feel"
+            setTimeout(() => {
+                document.getElementById('loader').style.opacity = '0';
+                document.getElementById('loader').style.visibility = 'hidden';
+                document.body.classList.add('loaded');
+            }, 1500);
+        });
+    </script>
+</body>
+</html>
